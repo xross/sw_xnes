@@ -1,14 +1,61 @@
-# InfoNES on the XK-EVK-XU316-AIV
+# InFoNes on XMOS XCORE
 
-`app_xnes` runs iNES cartridges on an XK-EVK-XU316-AIV with a Waveshare
-GamePi13 fitted directly to J3. It uses the ST7789 driver from `xross/lib_lcd`
-and the GamePi13's buttons and mono PWM audio output.
+This is a standalone port of [InfoNES](https://github.com/jay-kumogata/InfoNES),
+a Nintendo Entertainment System (NES) emulator. It runs on the XK-EVK-XU316-AIV
+with a [Waveshare GamePi13](https://www.waveshare.com/wiki/GamePi13) for the
+screen, controls and mono audio.
+
+The board's J3 connector is a Raspberry Pi-style 40-pin GPIO header, so the
+GamePi13 plugs straight into it. No Raspberry Pi is needed. The display uses
+the ST7789 driver from [xross/lib_lcd](https://github.com/xross/lib_lcd).
 
 ![Super Mario Bros. 3 running on a GamePi13 fitted to the XK-EVK-XU316-AIV](doc/img/gamepi13-running.jpg)
 
+## What is XMOS XCORE?
+
+XCORE is a family of embedded processors designed for predictable real-time
+I/O. The board's XU316 is an [XCORE.AI](https://www.xmos.com/xcore-ai) chip
+with two tiles, each with its own memory and eight hardware threads (logical
+cores). That lets the emulator run alongside dedicated tasks for the display,
+button input and audio. The firmware runs directly on the chip without an
+operating system.
+
+## What changed in InfoNES?
+
+The emulator core is included as a Git submodule pinned to
+[Ross Owen's InfoNES fork](https://github.com/xross/InfoNES). The port uses
+two commits from that fork:
+
+- [XCORE.AI port and audio fixes](https://github.com/xross/InfoNES/commit/7fdc4aa12a150c51ea4f4203d99427bdc122350b):
+  added scanline output to avoid a full-frame buffer, adapted mapper callbacks
+  for the XCORE toolchain and limited the XCORE build to six mappers. It also
+  fixed audio register-write timing, pulse sweep and envelopes, and corrected
+  CPU operand reads and graphics memory writes.
+- [Rendering and CPU optimisations](https://github.com/xross/InfoNES/commit/a846c361c2b308a60eccbb48f6812c4f6c99d7c5):
+  sped up cartridge reads and sprite rendering by indexing ROM banks directly,
+  checking only sprites near the current scanline and skipping no-op mapper
+  callbacks.
+
+The board-specific display, controls, audio output and flash menus live here
+in `sw_xnes`.
+
 ## Build and run
 
-Use XMOS XTC Tools 15.3.1. From `sw_xnes`, with the XTC environment active:
+You'll need the XK-EVK-XU316-AIV, a GamePi13, an XTAG debug adapter,
+[XMOS XTC Tools 15.3.1](https://www.xmos.com/software-tools), CMake 3.21 or later,
+and Python 3.8 or later (for the flash packer). Supply your own `.nes` cartridge
+images; none are included. With the XTC Tools environment active:
+
+```sh
+git clone --recurse-submodules https://github.com/xross/sw_xnes.git
+cd sw_xnes
+xflash --list-devices
+```
+
+Set `ADAPTER_ID` to the serial of the adapter connected to the AIV board
+(for example, `ADAPTER_ID=YOUR_ADAPTER_SERIAL`). Choose the flash library for
+standalone play or the single-cartridge build to try a game over JTAG without
+overwriting flash.
 
 ### Flash library
 
@@ -16,7 +63,6 @@ Build the menu firmware with no embedded ROM, then pack your local `.nes`
 files into a separate image:
 
 ```sh
-git submodule update --init
 cmake -G "Unix Makefiles" -S app_xnes -B app_xnes/build-flash \
   -DXNES_ROM= -DXNES_LCD_RGB444=ON
 xmake -C app_xnes/build-flash
@@ -25,8 +71,8 @@ python3 -m venv .venv
 ```
 
 The packer reports incompatible files it skips. The 8 MiB flash is split into
-a 1 MiB boot partition and a 7 MiB library partition. Run `xflash --list-devices`
-and set `ADAPTER_ID` to the AIV's adapter serial before programming:
+a 1 MiB boot partition and a 7 MiB library partition. Program both partitions
+with:
 
 ```sh
 xflash --adapter-id "$ADAPTER_ID" --boot-partition-size 1048576 \
@@ -41,8 +87,8 @@ title starts it from reset.
 
 #### Attract mode
 
-After **10 seconds** without menu input, the picker starts a random game as a
-demo. If nobody presses a button during its first **5 seconds**, the game exits
+After **1 minute** without menu input, the picker starts a random game as a
+demo. If nobody presses a button during its first **20 seconds**, the game exits
 at the next frame boundary and the menu starts another idle period. Press any
 NES button to take over a demo and cancel its timeout. Games selected by hand
 have no timeout.
@@ -52,7 +98,7 @@ rebuild the flash firmware, then flash it with the same game library image:
 
 ```sh
 cmake -S app_xnes -B app_xnes/build-flash \
-  -DXNES_MENU_IDLE_SECONDS=60 -DXNES_DEMO_IDLE_SECONDS=30
+  -DXNES_MENU_IDLE_SECONDS=120 -DXNES_DEMO_IDLE_SECONDS=30
 xmake -C app_xnes/build-flash
 ```
 

@@ -11,13 +11,10 @@
 #include "InfoNES_System.h"
 
 extern "C" {
-    extern BYTE xnes_rom[];
-    extern const unsigned xnes_rom_size;
     void gamepi_queue_audio(unsigned count, const BYTE *pulse1, const BYTE *pulse2,
                             const BYTE *triangle, const BYTE *noise, const BYTE *dpcm);
 }
 
-static_assert(sizeof(NesHeader) == 16, "iNES header size");
 static_assert(sizeof(DWORD) == 4, "InfoNES DWORD must be 32 bits");
 
 constexpr unsigned strip_rows = 2;
@@ -34,6 +31,12 @@ static unsigned max_render_ticks;
 static unsigned max_skipped_ticks;
 static uint32_t previous_vblank;
 static bool rendered_frame;
+#if XNES_FLASH_LIBRARY
+static unsigned menu_hold_frames;
+static uint64_t demo_ticks_left;
+static uint32_t demo_last_tick;
+bool xnes_receive_rom(chanend_t cartridge, unsigned size);
+#endif
 
 // Encode the palette for the display path. Bit 13 stays clear for the PPU's
 // transparency tag, which the display receiver strips.
@@ -63,33 +66,6 @@ WORD NesPalette[64] = {
 };
 #undef LCD_COLOUR
 
-int InfoNES_ReadRom(const char *)
-{
-    if (xnes_rom_size < sizeof NesHeader || memcmp(xnes_rom, "NES\x1a", 4) != 0)
-        return -1;
-
-    memcpy(&NesHeader, xnes_rom, sizeof NesHeader);
-    if ((NesHeader.byInfo2 & 0x0c) == 8 || NesHeader.byRomSize == 0)
-        return -1;
-
-    const unsigned trainer = (NesHeader.byInfo1 & 4) ? 512 : 0;
-    const unsigned prg = NesHeader.byRomSize * 16384u;
-    const unsigned chr = NesHeader.byVRomSize * 8192u;
-    if (sizeof NesHeader + trainer + prg + chr > xnes_rom_size)
-        return -1;
-    const unsigned mapper = (NesHeader.byInfo2 & 0xf0) | (NesHeader.byInfo1 >> 4);
-    if ((mapper == 3 && chr == 0) || (mapper == 7 && prg % 32768u != 0))
-        return -1;
-
-    memset(SRAM, 0, SRAM_SIZE);
-    if (trainer)
-        memcpy(SRAM + 0x1000, xnes_rom + sizeof NesHeader, trainer);
-    ROM = xnes_rom + sizeof NesHeader + trainer;
-    VROM = chr ? ROM + prg : nullptr;
-    return 0;
-}
-
-void InfoNES_ReleaseRom() { ROM = VROM = nullptr; }
 int InfoNES_Menu() { return -1; }
 void InfoNES_LoadFrame() { rendered_frame = true; }
 void InfoNES_Wait() {}
@@ -152,8 +128,24 @@ void InfoNES_OutputScanline(unsigned y, const WORD *pixels)
 extern "C" void xnes_send_video(chanend_t video, chanend_t strips)
 {
     chan_out_word(strips, s_chan_in_word(video));
+#if XNES_FLASH_LIBRARY
+    unsigned rows_sent = 0;
+#endif
     while (true) {
         const unsigned slot = chan_in_word(strips);
+#if XNES_FLASH_LIBRARY
+        // A menu request arrives only at VBlank, after all strips of any
+        // rendered frame. The display sees it after presenting that frame.
+        if (slot == XNES_VIDEO_MENU) {
+            s_chan_out_word(video, XNES_VIDEO_MENU);
+            continue;
+        }
+        if (rows_sent == 0)
+            s_chan_out_word(video, XNES_VIDEO_FRAME);
+        rows_sent += strip_rows;
+        if (rows_sent == LCD_HEIGHT)
+            rows_sent = 0;
+#endif
         asm volatile("" ::: "memory");
         s_chan_out_buf_word(video, video_strips[slot], strip_rows * LCD_ROW_WORDS);
         asm volatile("" ::: "memory");
@@ -186,13 +178,45 @@ void InfoNES_SoundOutput(int count, BYTE *pulse1, BYTE *pulse2, BYTE *triangle,
     gamepi_queue_audio(count, pulse1, pulse2, triangle, noise, dpcm);
 }
 
-void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system)
+static unsigned read_pad()
 {
     chan_out_word(pad_channels[0], 0);
     const unsigned low = chan_in_word(pad_channels[0]);
     chan_out_word(pad_channels[1], 0);
-    *pad1 = low | chan_in_word(pad_channels[1]);
+    return low | chan_in_word(pad_channels[1]);
+}
+
+void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system)
+{
+    *pad1 = read_pad();
     *pad2 = *system = 0;
+#if XNES_FLASH_LIBRARY
+    if (demo_ticks_left) {
+        if (*pad1) {
+            demo_ticks_left = 0;
+            printstrln("InfoNES: demo taken over");
+        } else {
+            const uint32_t now = hwtimer_get_time(frame_timer);
+            const uint32_t elapsed = now - demo_last_tick;
+            if (elapsed >= demo_ticks_left) {
+                // Leave at VBlank so the video pipeline finishes the frame.
+                demo_ticks_left = 0;
+                *system = PAD_SYS_QUIT;
+                printstrln("InfoNES: demo timed out");
+            } else {
+                demo_ticks_left -= elapsed;
+                demo_last_tick = now;
+            }
+        }
+    }
+    const unsigned menu_buttons = NES_PAD_START | NES_PAD_SELECT;
+    if ((*pad1 & menu_buttons) == menu_buttons) {
+        if (++menu_hold_frames == 45)
+            *system = PAD_SYS_QUIT;
+    } else {
+        menu_hold_frames = 0;
+    }
+#endif
     if (++vblanks == 180) {
         printstr("InfoNES: 180 emulated frames in ");
         printuint((hwtimer_get_time(frame_timer) - started) / (PLATFORM_REFERENCE_HZ / 1000));
@@ -208,24 +232,67 @@ void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system)
     }
 }
 
-extern "C" void xnes_emulate(chanend_t strips, chanend_t pad0, chanend_t pad1)
+static void run_cartridge()
+{
+    printstr("InfoNES: mapper ");
+    printuintln(MapperNo);
+    FrameSkip = XNES_LCD_FRAME_SKIP;
+    vblanks = max_render_ticks = max_skipped_ticks = 0;
+    rendered_frame = false;
+    next_vblank = started = previous_vblank = hwtimer_get_time(frame_timer);
+#if XNES_FLASH_LIBRARY
+    demo_last_tick = started;
+#endif
+    InfoNES_Cycle();
+    InfoNES_Fin();
+}
+
+#if XNES_FLASH_LIBRARY
+static void select_cartridge(chanend_t cartridge)
+{
+    chan_out_word(strip_channel, XNES_VIDEO_MENU);
+    while (true) {
+        chan_out_word(cartridge, read_pad());
+        const unsigned size = chan_in_word(cartridge);
+        if (size && xnes_receive_rom(cartridge, size)) {
+            const bool loaded = InfoNES_Load(nullptr) == 0;
+            chan_out_word(cartridge, loaded);
+            if (loaded) {
+                // Wait for tile 0 to finish the menu and disconnect flash.
+                const bool demo = chan_in_word(cartridge);
+                demo_ticks_left = demo ? uint64_t(XNES_DEMO_IDLE_SECONDS) * PLATFORM_REFERENCE_HZ : 0;
+                return;
+            }
+        }
+        hwtimer_delay(frame_timer, PLATFORM_REFERENCE_HZ / 60);
+    }
+}
+#endif
+
+extern "C" void xnes_emulate(chanend_t strips, chanend_t pad0, chanend_t pad1
+#if XNES_FLASH_LIBRARY
+                             , chanend_t cartridge
+#endif
+                             )
 {
     strip_channel = strips;
     pad_channels[0] = pad0;
     pad_channels[1] = pad1;
     InfoNES_Init();
+    (void)chan_in_word(strips);
+    frame_timer = hwtimer_alloc();
+#if XNES_FLASH_LIBRARY
+    while (true) {
+        select_cartridge(cartridge);
+        menu_hold_frames = 0;
+        run_cartridge();
+    }
+#else
     if (InfoNES_Load(nullptr) != 0) {
         printstrln("InfoNES: cannot load cartridge");
-        return;
+    } else {
+        run_cartridge();
     }
-
-    printstr("InfoNES: mapper ");
-    printuintln(MapperNo);
-    FrameSkip = XNES_LCD_FRAME_SKIP;
-    (void)chan_in_word(strip_channel);
-    frame_timer = hwtimer_alloc();
-    next_vblank = started = previous_vblank = hwtimer_get_time(frame_timer);
-    InfoNES_Cycle();
     hwtimer_free(frame_timer);
-    InfoNES_Fin();
+#endif
 }

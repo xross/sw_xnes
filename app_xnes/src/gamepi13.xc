@@ -5,6 +5,10 @@
 #include "lcd_spi.h"
 #include "gamepi13.h"
 
+#if XNES_FLASH_LIBRARY
+void gamepi_flash_menu(client spi_master_if spi, out port p_dc, lcd_spi_t &lcd, chanend cartridge);
+#endif
+
 on tile[0]: out port p_dc = PORT_LCD_DC;
 on tile[0]: out port p_reset = PORT_LCD_RESET;
 on tile[0]: in port p_down = PORT_PAD_DOWN;
@@ -60,6 +64,14 @@ static void receive_frames(streaming chanend video, chanend ready)
     video <: initialized;
     slot = 0;
     while (1) {
+#if XNES_FLASH_LIBRARY
+        unsigned marker;
+        video :> marker;
+        if (marker == XNES_VIDEO_MENU) {
+            ready <: XNES_VIDEO_MENU;
+            continue;
+        }
+#endif
         unsafe {
 #if XNES_LCD_RGB444
             uint8_t * unsafe frame = (uint8_t * unsafe)frames[slot];
@@ -87,7 +99,11 @@ static void receive_frames(streaming chanend video, chanend ready)
     }
 }
 
-static void present_frames(client spi_master_if spi, chanend ready)
+static void present_frames(client spi_master_if spi, chanend ready
+#if XNES_FLASH_LIBRARY
+                           , chanend cartridge
+#endif
+                           )
 {
     static const lcd_spi_config_t config = LCD_SPI_CONFIG_ST7789_240X240(0, XNES_LCD_SPI_KHZ, 1, 0);
     lcd_spi_t lcd;
@@ -113,6 +129,13 @@ static void present_frames(client spi_master_if spi, chanend ready)
     while (1) {
         unsigned slot, start = 0;
         ready :> slot;
+#if XNES_FLASH_LIBRARY
+        if (slot == XNES_VIDEO_MENU) {
+            gamepi_flash_menu(spi, p_dc, lcd, cartridge);
+            displayed = transfer_ticks = 0;
+            continue;
+        }
+#endif
         if (displayed < 60)
             frame_timer :> start;
         if (displayed == 0)
@@ -145,11 +168,19 @@ static void present_frames(client spi_master_if spi, chanend ready)
     }
 }
 
-void gamepi_display(client spi_master_if spi, streaming chanend video)
+void gamepi_display(client spi_master_if spi, streaming chanend video
+#if XNES_FLASH_LIBRARY
+                    , chanend cartridge
+#endif
+                    )
 {
     chan ready;
     par {
         receive_frames(video, ready);
+#if XNES_FLASH_LIBRARY
+        present_frames(spi, ready, cartridge);
+#else
         present_frames(spi, ready);
+#endif
     }
 }

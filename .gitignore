@@ -2,3 +2,6 @@
 app_xnes/bin/
 app_xnes/build*/
 *.[nN][eE][sS]
+*.[xX][nN][eE][sS][lL][iI][bB]
+*.xnesflash
+/doc/img/*.[hH][eE][iI][cC]

@@ -20,4 +20,8 @@
 #define NES_PAD_LEFT    0x40
 #define NES_PAD_RIGHT   0x80
 
+// The flash build sends one marker before each frame or menu transition.
+#define XNES_VIDEO_FRAME 0u
+#define XNES_VIDEO_MENU  2u
+
 #endif

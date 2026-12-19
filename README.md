@@ -1,36 +1,85 @@
 # InfoNES on the XK-EVK-XU316-AIV
 
-`app_xnes` runs one iNES cartridge on an XK-EVK-XU316-AIV with a Waveshare
+`app_xnes` runs iNES cartridges on an XK-EVK-XU316-AIV with a Waveshare
 GamePi13 fitted directly to J3. It uses the ST7789 driver from `xross/lib_lcd`
 and the GamePi13's buttons and mono PWM audio output.
+
+![Super Mario Bros. 3 running on a GamePi13 fitted to the XK-EVK-XU316-AIV](doc/img/gamepi13-running.jpg)
 
 ## Build and run
 
 Use XMOS XTC Tools 15.3.1. From `sw_xnes`, with the XTC environment active:
 
+### Flash library
+
+Build the menu firmware with no embedded ROM, then pack your local `.nes`
+files into a separate image:
+
 ```sh
 git submodule update --init
-cmake -G "Unix Makefiles" -S app_xnes -B app_xnes/build \
-  "-DXNES_ROM=$PWD/../Super Mario Bros. 3 (USA).nes"
-xmake -C app_xnes/build
-xrun --list-devices
-xrun --adapter-id J3P11T47 app_xnes/bin/app_xnes.xe
+cmake -G "Unix Makefiles" -S app_xnes -B app_xnes/build-flash \
+  -DXNES_ROM= -DXNES_LCD_RGB444=ON
+xmake -C app_xnes/build-flash
+python3 -m venv .venv
+.venv/bin/python tools/pack_roms.py /path/to/nes-roms app_xnes/build-flash/games.xneslib
 ```
 
-`XNES_ROM` points to a local `.nes` file. The build embeds the image
-in the executable; keep both the ROM and generated executable out of Git.
-No runtime storage or host connection is required after
-loading. Use the AIV's adapter serial when multiple boards are connected.
-Add `--xscope --xscope-io-only` to see startup and frame timing messages.
-Configure with `-DXNES_TIMING_REPORTS=ON` for repeated reports during play.
-Configure with `-DXNES_LCD_TEST=ON` to show red, green and blue bars briefly
-before starting the game.
+The packer reports incompatible files it skips. The 8 MiB flash is split into
+a 1 MiB boot partition and a 7 MiB library partition. Run `xflash --list-devices`
+and set `ADAPTER_ID` to the AIV's adapter serial before programming:
+
+```sh
+xflash --adapter-id "$ADAPTER_ID" --boot-partition-size 1048576 \
+  --factory app_xnes/bin/app_xnes.xe --data app_xnes/build-flash/games.xneslib
+```
+
+This replaces the board's current flash contents. Once installed, the library
+also works when loading a new menu build over JTAG with `xrun`. Use Up and
+Down to choose a title and A or Start to play. Hold Start and Select together
+for about three-quarters of a second to return to the library. Selecting a
+title starts it from reset.
+
+#### Attract mode
+
+After **10 seconds** without menu input, the picker starts a random game as a
+demo. If nobody presses a button during its first **5 seconds**, the game exits
+at the next frame boundary and the menu starts another idle period. Press any
+NES button to take over a demo and cancel its timeout. Games selected by hand
+have no timeout.
+
+The two delays are set in whole seconds. To lengthen them, reconfigure and
+rebuild the flash firmware, then flash it with the same game library image:
+
+```sh
+cmake -S app_xnes -B app_xnes/build-flash \
+  -DXNES_MENU_IDLE_SECONDS=60 -DXNES_DEMO_IDLE_SECONDS=30
+xmake -C app_xnes/build-flash
+```
+
+### Single cartridge over JTAG
+
+The embedded build still works without programming flash. Pass a local
+`.nes` file to `XNES_ROM`:
+
+```sh
+cmake -G "Unix Makefiles" -S app_xnes -B app_xnes/build \
+  -DXNES_ROM=/path/to/game.nes -DXNES_LCD_RGB444=ON
+xmake -C app_xnes/build
+xrun --adapter-id "$ADAPTER_ID" app_xnes/bin/app_xnes.xe
+```
+
+Both configurations write the executable to `app_xnes/bin/app_xnes.xe`.
+Keep local ROMs, library images, and any firmware or flash images that
+contain them out of Git. Add `--xscope --xscope-io-only` to `xrun` for startup
+and frame timing messages. Configure with `-DXNES_TIMING_REPORTS=ON` for
+repeated reports during play or `-DXNES_LCD_TEST=ON` for startup colour bars.
 
 The port supports iNES mappers 0, 1, 2, 3, 4 and 7, with up to 384 KiB of
 combined PRG and CHR data. It targets NTSC timing. The 240×240 display shows
 a centre crop of the 256×240 NES image. The emulator can skip a display
 frame under load to keep input and audio on time.
-Battery-backed saves are held in RAM for the current run.
+Battery-backed saves are held in RAM until you leave the game; they are not
+written to flash.
 
 At 50 MHz SPI, configure with `-DXNES_LCD_RGB444=ON` to target 60 displayed
 FPS using packed 12-bit pixels. If reusing an existing `lib_lcd` checkout
@@ -40,7 +89,13 @@ displayed FPS. If the panel shows corruption at 50 MHz, configure with
 `-DXNES_LCD_SPI_KHZ=25000` for up to 20 displayed FPS, or `10000` for
 the original 8.6 FPS setting.
 
-## GamePi13 signals
+## Hardware
+
+| Front | Back |
+| --- | --- |
+| ![Front of the GamePi13 and XK-EVK-XU316-AIV side by side](doc/img/hardware-front.jpg) | ![Back of both boards showing the GamePi13 speaker and mating header](doc/img/hardware-back.jpg) |
+
+### GamePi13 signals
 
 J3 numbers are physical pin numbers, matching the
 [Waveshare pin table](https://www.waveshare.com/wiki/GamePi13#Functional_Pins).

@@ -8,9 +8,9 @@ set(APP_DEPENDENT_MODULES
     "https://github.com/xross/lib_lcd(2b7e665360c7652bbad5d88e3f1f565ee5eeefbb)")
 set(APP_COMPILER_FLAGS -O3 -g -report
     -DINFONES_SCANLINE_OUTPUT -DINFONES_XCORE -DAPU_EVENT_MAX=1536)
-# Only the embedded cartridge needs the large data model. The emulator reads
+# Only the cartridge storage/loader needs the large data model. The emulator reads
 # the cartridge through bank pointers, so its hot code can use the small model.
-set(APP_COMPILER_FLAGS_infones_system.cpp -mcmodel=large)
+set(APP_COMPILER_FLAGS_rom_loader.cpp -mcmodel=large)
 set(XNES_LCD_SPI_KHZ 50000 CACHE STRING "GamePi13 SPI clock in kHz")
 set_property(CACHE XNES_LCD_SPI_KHZ PROPERTY STRINGS 50000 25000 10000)
 option(XNES_LCD_RGB444 "Use packed 12-bit pixels on the GamePi13" OFF)
@@ -41,24 +41,41 @@ if(XNES_TIMING_REPORTS)
 endif()
 set(APP_XSCOPE_SRCS src/config.xscope)
 set(APP_INCLUDES src ../InfoNES/src)
-set(APP_CXX_SRCS src/infones_system.cpp
+set(APP_CXX_SRCS src/infones_system.cpp src/rom_loader.cpp
     ../InfoNES/src/InfoNES.cpp ../InfoNES/src/K6502.cpp
     ../InfoNES/src/InfoNES_pAPU.cpp ../InfoNES/src/InfoNES_Mapper.cpp)
 
-set(XNES_ROM "" CACHE FILEPATH "Path to an iNES cartridge image")
-if(NOT EXISTS "${XNES_ROM}")
-    message(FATAL_ERROR "Set -DXNES_ROM=/absolute/path/to/game.nes")
+set(XNES_ROM "" CACHE FILEPATH "Optional embedded iNES image; leave empty for the flash library")
+if(XNES_ROM)
+    if(NOT EXISTS "${XNES_ROM}")
+        message(FATAL_ERROR "No cartridge image at ${XNES_ROM}")
+    endif()
+    file(SIZE "${XNES_ROM}" rom_size)
+    if(rom_size LESS 16 OR rom_size GREATER 393744)
+        message(FATAL_ERROR "Expected an iNES image fitting in 384 KiB of cartridge storage")
+    endif()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${XNES_ROM}")
+    file(READ "${XNES_ROM}" rom_bytes HEX)
+    string(REGEX REPLACE "(..)" "0x\\1," rom_bytes "${rom_bytes}")
+    configure_file(src/cartridge.c.in "${CMAKE_CURRENT_BINARY_DIR}/cartridge.c" @ONLY)
+else()
+    set(XNES_MENU_IDLE_SECONDS 10 CACHE STRING "Seconds before starting a random game")
+    set(XNES_DEMO_IDLE_SECONDS 5 CACHE STRING "Seconds to leave an unclaimed demo running")
+    foreach(setting IN ITEMS XNES_MENU_IDLE_SECONDS XNES_DEMO_IDLE_SECONDS)
+        if(NOT "${${setting}}" MATCHES "^[1-9][0-9]*$" OR ${setting} GREATER 4294967295)
+            message(FATAL_ERROR "${setting} must be a positive whole number of seconds")
+        endif()
+    endforeach()
+    list(APPEND APP_COMPILER_FLAGS -DXNES_FLASH_LIBRARY=1
+        -DXNES_MENU_IDLE_SECONDS=${XNES_MENU_IDLE_SECONDS}
+        -DXNES_DEMO_IDLE_SECONDS=${XNES_DEMO_IDLE_SECONDS})
 endif()
-file(SIZE "${XNES_ROM}" rom_size)
-if(rom_size LESS 16 OR rom_size GREATER 393744)
-    message(FATAL_ERROR "Expected an iNES image fitting in 384 KiB of cartridge storage")
-endif()
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${XNES_ROM}")
-file(READ "${XNES_ROM}" rom_bytes HEX)
-string(REGEX REPLACE "(..)" "0x\\1," rom_bytes "${rom_bytes}")
-configure_file(src/cartridge.c.in "${CMAKE_CURRENT_BINARY_DIR}/cartridge.c" @ONLY)
 
 XMOS_REGISTER_APP()
-target_sources(app_xnes PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/cartridge.c")
-set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/cartridge.c"
-    PROPERTIES COMPILE_OPTIONS "-mcmodel=large")
+if(XNES_ROM)
+    target_sources(app_xnes PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/cartridge.c")
+    set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/cartridge.c"
+        PROPERTIES COMPILE_OPTIONS "-mcmodel=large")
+else()
+    target_link_libraries(app_xnes PRIVATE quadflash)
+endif()

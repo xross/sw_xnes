@@ -1,0 +1,4 @@
+.venv/
+app_xnes/bin/
+app_xnes/build*/
+*.[nN][eE][sS]

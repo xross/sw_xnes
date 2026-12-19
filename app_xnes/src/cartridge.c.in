@@ -1,0 +1,5 @@
+unsigned char xnes_rom[] __attribute__((aligned(4))) = {
+    @rom_bytes@
+};
+
+const unsigned xnes_rom_size = sizeof xnes_rom;

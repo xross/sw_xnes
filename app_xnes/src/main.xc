@@ -3,7 +3,8 @@
 #include <xs1.h>
 
 extern "C" {
-    void xnes_emulate(streaming chanend video, chanend pad0, chanend pad1);
+    void xnes_emulate(chanend strips, chanend pad0, chanend pad1);
+    void xnes_send_video(streaming chanend video, chanend strips);
     void gamepi_audio(void);
 }
 
@@ -19,7 +20,7 @@ on tile[1]: clock spi_clock = XS1_CLKBLK_1;
 int main(void)
 {
     streaming chan video;
-    chan pad0, pad1;
+    chan strips, pad0, pad1;
     interface spi_master_if spi[1];
     par {
         on tile[0]: gamepi_display(spi[0], video);
@@ -27,7 +28,8 @@ int main(void)
         on tile[1]: spi_master(spi, 1, p_sclk, p_mosi, null, p_cs, 1, spi_clock);
         on tile[1]: gamepi_pad1(pad1);
         on tile[1]: gamepi_audio();
-        on tile[1]: xnes_emulate(video, pad0, pad1);
+        on tile[1]: xnes_send_video(video, strips);
+        on tile[1]: xnes_emulate(strips, pad0, pad1);
     }
     return 0;
 }

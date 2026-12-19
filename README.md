@@ -22,17 +22,21 @@ in the executable; keep both the ROM and generated executable out of Git.
 No runtime storage or host connection is required after
 loading. Use the AIV's adapter serial when multiple boards are connected.
 Add `--xscope --xscope-io-only` to see startup and frame timing messages.
+Configure with `-DXNES_TIMING_REPORTS=ON` for repeated reports during play.
 Configure with `-DXNES_LCD_TEST=ON` to show red, green and blue bars briefly
 before starting the game.
 
 The port supports iNES mappers 0, 1, 2, 3, 4 and 7, with up to 384 KiB of
 combined PRG and CHR data. It targets NTSC timing. The 240×240 display shows
-a centre crop of the 256×240 NES image. The default 50 MHz SPI build targets
-30 displayed FPS at 60 emulated FPS. The emulator can skip an extra display
+a centre crop of the 256×240 NES image. The emulator can skip a display
 frame under load to keep input and audio on time.
 Battery-backed saves are held in RAM for the current run.
 
-If the panel shows corruption at 50 MHz, configure with
+At 50 MHz SPI, configure with `-DXNES_LCD_RGB444=ON` to target 60 displayed
+FPS using packed 12-bit pixels. If reusing an existing `lib_lcd` checkout
+alongside `sw_xnes`, update it to the revision pinned in `app_xnes/CMakeLists.txt`.
+The default `-DXNES_LCD_RGB444=OFF` uses 16-bit RGB565 at up to 30
+displayed FPS. If the panel shows corruption at 50 MHz, configure with
 `-DXNES_LCD_SPI_KHZ=25000` for up to 20 displayed FPS, or `10000` for
 the original 8.6 FPS setting.
 

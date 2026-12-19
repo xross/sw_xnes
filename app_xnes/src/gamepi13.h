@@ -5,6 +5,11 @@
 #define LCD_HEIGHT 240
 #define LCD_ROW_WORDS (LCD_WIDTH / 2)
 #define LCD_PIXEL_TAG 0x2000u
+#if XNES_LCD_RGB444
+#define LCD_FRAME_BYTES (LCD_WIDTH * LCD_HEIGHT * 3 / 2)
+#else
+#define LCD_FRAME_BYTES (LCD_WIDTH * LCD_HEIGHT * 2)
+#endif
 
 #define NES_PAD_A       0x01
 #define NES_PAD_B       0x02

@@ -15,7 +15,7 @@ on tile[1]: in port p_up = PORT_PAD_UP;
 on tile[1]: in port p_left = PORT_PAD_LEFT;
 on tile[1]: in port p_select = PORT_PAD_SELECT;
 
-static unsigned frames[2][LCD_HEIGHT * LCD_ROW_WORDS];
+static unsigned frames[2][LCD_FRAME_BYTES / 4];
 
 void gamepi_pad0(chanend c)
 {
@@ -61,12 +61,25 @@ static void receive_frames(streaming chanend video, chanend ready)
     slot = 0;
     while (1) {
         unsafe {
+#if XNES_LCD_RGB444
+            uint8_t * unsafe frame = (uint8_t * unsafe)frames[slot];
+            for (unsigned i = 0; i < LCD_FRAME_BYTES; i += 3) {
+                unsigned packed;
+                video :> packed;
+                // Each input halfword holds RG in its low byte and B in
+                // bits 11:8. Ignore the PPU tag in bit 13.
+                frame[i] = packed;
+                frame[i + 1] = ((packed >> 4) & 0xf0) | ((packed >> 20) & 0x0f);
+                frame[i + 2] = ((packed >> 12) & 0xf0) | ((packed >> 24) & 0x0f);
+            }
+#else
             unsigned * unsafe frame = frames[slot];
             for (unsigned i = 0; i < LCD_HEIGHT * LCD_ROW_WORDS; ++i) {
                 unsigned packed;
                 video :> packed;
                 frame[i] = packed & ~(LCD_PIXEL_TAG | (LCD_PIXEL_TAG << 16));
             }
+#endif
         }
         // The presenter accepts a new slot only after it releases the old one.
         ready <: slot;
@@ -106,8 +119,13 @@ static void present_frames(client spi_master_if spi, chanend ready)
             first_start = start;
         unsafe {
             const uint8_t * unsafe pixels = (const uint8_t * unsafe)frames[slot];
+#if XNES_LCD_RGB444
+            lcd_spi_write_rect_rgb444(spi, p_dc, lcd, 0, 0, LCD_WIDTH, LCD_HEIGHT,
+                                      (const uint8_t *)pixels);
+#else
             lcd_spi_write_rect(spi, p_dc, lcd, 0, 0, LCD_WIDTH, LCD_HEIGHT,
                                (const uint8_t *)pixels);
+#endif
         }
         if (displayed < 60) {
             unsigned end;
@@ -119,6 +137,9 @@ static void present_frames(client spi_master_if spi, chanend ready)
                 printstr(" ms; average LCD transfer ");
                 printuint(transfer_ticks / (60 * XS1_TIMER_MHZ));
                 printstrln(" us");
+#if XNES_TIMING_REPORTS
+                displayed = transfer_ticks = 0;
+#endif
             }
         }
     }

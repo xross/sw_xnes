@@ -1,7 +1,7 @@
-# InFoNes on XMOS XCORE
+# InfoNes on XMOS XCORE
 
 This is a standalone port of [InfoNES](https://github.com/jay-kumogata/InfoNES),
-a Nintendo Entertainment System (NES) emulator. It runs on the XK-EVK-XU316-AIV
+a Nintendo Entertainment System (NES) emulator. It runs an the XMOS XCORE.AI (XU316)
 with a [Waveshare GamePi13](https://www.waveshare.com/wiki/GamePi13) for the
 screen, controls and mono audio.
 
@@ -41,7 +41,8 @@ in `sw_xnes`.
 
 ## Build and run
 
-You'll need the XK-EVK-XU316-AIV, a GamePi13, an XTAG debug adapter,
+You'll need the XK-EVK-XU316-AIV (or a another XCORE board with some small amount
+of software work, a GamePi13,
 [XMOS XTC Tools 15.3.1](https://www.xmos.com/software-tools), CMake 3.21 or later,
 and Python 3.8 or later (for the flash packer). Supply your own `.nes` cartridge
 images; none are included. With the XTC Tools environment active:

@@ -5,6 +5,8 @@ a Nintendo Entertainment System (NES) emulator. It runs an the XMOS XCORE.AI (XU
 with a [Waveshare GamePi13](https://www.waveshare.com/wiki/GamePi13) for the
 screen, controls and mono audio.
 
+The application runs on a prototype board, XK-EVK-XU316-AIV, you can find more info on it here: https://www.crowdsupply.com/xmos/xcore-vision?googsrc=ai-uk
+
 The board's J3 connector is a Raspberry Pi-style 40-pin GPIO header, so the
 GamePi13 plugs straight into it. No Raspberry Pi is needed. The display uses
 the ST7789 driver from [xross/lib_lcd](https://github.com/xross/lib_lcd).

@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 528" role="img" aria-labelledby="title desc">
+  <title id="title">InfoNES task layout on XCORE.AI</title>
+  <desc id="desc">Tile 0 hosts three tasks: part of the gamepad, the LCD presenter and flash menu, and the frame receiver. Tile 1 hosts five tasks: the emulator, the rest of the gamepad, PWM audio, the SPI master and the scanline sender. Channels carry button requests, cartridge data, and display data. The audio queue and scanline buffers are in tile 1 RAM.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10Z" fill="#222222"/>
+    </marker>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; fill: #222222; }
+      .tile { fill: #f4f7f5; stroke: #222222; stroke-width: 2; }
+      .task { fill: #00c850; stroke: #222222; stroke-width: 1.5; }
+      .link { fill: none; stroke: #222222; stroke-width: 2; marker-end: url(#arrow); }
+      .both { marker-start: url(#arrow); }
+      .optional { stroke-dasharray: 6 4; }
+      .heading { font-size: 22px; font-weight: bold; }
+      .name { font-size: 19px; font-weight: bold; }
+      .detail { font-size: 15px; }
+    </style>
+  </defs>
+
+  <rect width="1100" height="528" fill="#ffffff"/>
+  <path d="M24 24H1076" stroke="#2b9cff" stroke-width="4"/>
+  <rect class="tile" x="24" y="40" width="386" height="435" rx="8"/>
+  <rect class="tile" x="556" y="40" width="520" height="435" rx="8"/>
+  <text class="heading" x="47" y="75">Tile 0</text>
+  <text class="heading" x="579" y="75">Tile 1</text>
+
+  <rect class="task" x="57" y="101" width="320" height="65" rx="9"/>
+  <text class="name" x="75" y="128">Gamepad input</text>
+  <text class="detail" x="75" y="151">Down, Right, Start</text>
+
+  <rect class="task" x="57" y="211" width="320" height="83" rx="9"/>
+  <text class="name" x="75" y="238">LCD presenter</text>
+  <text class="detail" x="75" y="261">LCD D/C and reset</text>
+  <text class="detail" x="75" y="281">Flash menu and QSPI cartridge reads</text>
+
+  <rect class="task" x="57" y="381" width="320" height="65" rx="9"/>
+  <text class="name" x="75" y="408">Frame receiver</text>
+  <text class="detail" x="75" y="431">Packs pixels into two frame buffers</text>
+
+  <rect class="task" x="589" y="101" width="214" height="93" rx="9"/>
+  <text class="name" x="607" y="128">InfoNES emulator</text>
+  <text class="detail" x="607" y="151">CPU, PPU and APU</text>
+  <text class="detail" x="607" y="175">Audio mix and scanlines</text>
+
+  <rect class="task" x="879" y="101" width="161" height="65" rx="9"/>
+  <text class="name" x="893" y="128">Gamepad input</text>
+  <text class="detail" x="893" y="151">A, B, Select, Up, Left</text>
+
+  <rect class="task" x="879" y="228" width="161" height="83" rx="9"/>
+  <text class="name" x="893" y="255">PWM audio</text>
+  <text class="detail" x="893" y="278">GamePi13 speaker</text>
+  <text class="detail" x="893" y="299">and headphone jack</text>
+
+  <rect class="task" x="589" y="260" width="214" height="65" rx="9"/>
+  <text class="name" x="607" y="287">SPI master</text>
+  <text class="detail" x="607" y="310">Clocks data to the ST7789</text>
+
+  <rect class="task" x="589" y="381" width="214" height="65" rx="9"/>
+  <text class="name" x="607" y="408">Scanline sender</text>
+  <text class="detail" x="607" y="431">Streams completed strips</text>
+
+  <path class="link both" d="M377 134H589"/>
+  <text class="detail" x="483" y="124" text-anchor="middle">pad0</text>
+  <path class="link both" d="M803 134H879"/>
+  <text class="detail" x="841" y="124" text-anchor="middle">pad1</text>
+  <path class="link both optional" d="M377 227H503V174H589"/>
+  <text class="detail" x="454" y="216" text-anchor="middle">cartridge</text>
+  <path class="link both" d="M377 282H589"/>
+  <text class="detail" x="483" y="272" text-anchor="middle">SPI interface</text>
+  <path class="link both" d="M216 381V294"/>
+  <text class="detail" x="228" y="344">ready (frame slot)</text>
+  <path class="link" d="M589 414H377"/>
+  <text class="detail" x="483" y="404" text-anchor="middle">video (streaming)</text>
+  <path class="link both" d="M768 194V220H831V359H768V381"/>
+  <text class="detail" x="814" y="349" text-anchor="end">strips (slot handoff)</text>
+  <path class="link" d="M803 174H860V269H879"/>
+  <text class="detail" x="876" y="215">Sample queue</text>
+
+  <path d="M33 503H72" stroke="#222222" stroke-width="2" stroke-dasharray="6 4"/>
+  <text class="detail" x="82" y="508">Flash-library builds only</text>
+</svg>

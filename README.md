@@ -22,6 +22,17 @@ cores). That lets the emulator run alongside dedicated tasks for the display,
 button input and audio. The firmware runs directly on the chip without an
 operating system.
 
+## Task layout
+
+![Gamepad, emulator, video, flash and audio tasks grouped by tile, with their communication links](doc/img/task-layout.svg)
+
+The emulator on tile 1 scans the buttons on both tiles. It passes scanline
+strips through shared buffers to the sender, which streams pixels to tile 0.
+The frame receiver and LCD presenter use two frame buffers so reception and
+display transfers can overlap. The PWM task reads the audio queue in tile 1
+RAM. In flash-library builds, the LCD presenter also runs the game menu and
+sends the selected cartridge from QSPI flash to the emulator.
+
 ## What changed in InfoNES?
 
 The emulator core is included as a Git submodule pinned to
@@ -32,7 +43,7 @@ The emulator core is included as a Git submodule pinned to
   audio timing, an optional scanline output hook, and faster cartridge reads
   and sprite rendering. It also fixes the *Marble Madness* practice-race
   banner by accounting for mid-scanline graphics table changes.
-- The [XMOS XCORE.AI commit](https://github.com/xross/InfoNES/commit/69abcacd30acee4fd5d21dce499b43b9aadeb7f1)
+- The [XMOS XCORE.AI commit](https://github.com/xross/InfoNES/commit/1efbd32638c02da21771b4ad62aa4db0d4445a74)
   adapts mapper callbacks for the XCORE toolchain, limits the build to six
   mappers, and enables the sprite row cache for this target.
 

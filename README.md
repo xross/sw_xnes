@@ -122,9 +122,11 @@ and frame timing messages. Configure with `-DXNES_TIMING_REPORTS=ON` for
 repeated reports during play or `-DXNES_LCD_TEST=ON` for startup colour bars.
 
 The port supports iNES mappers 0, 1, 2, 3, 4 and 7, with up to 384 KiB of
-combined PRG and CHR data. It targets NTSC timing. The 240×240 display shows
-a centre crop of the 256×240 NES image. The emulator can skip a display
-frame under load to keep input and audio on time.
+combined PRG and CHR data. It targets NTSC timing. The 240×240 display shows a
+centre crop of the 256×240 NES image, with eight rows masked at the top and
+bottom to match typical CRT framing. Set `-DXNES_LCD_HIDE_OVERSCAN=OFF` to
+show all 240 rows. The emulator can skip a display frame under load to keep
+input and audio on time.
 Battery-backed saves are held in RAM until you leave the game; they are not
 written to flash.
 

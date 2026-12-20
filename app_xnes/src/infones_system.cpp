@@ -110,11 +110,18 @@ void InfoNES_MessageBox(char *message, ...)
 
 void InfoNES_OutputScanline(unsigned y, const WORD *pixels)
 {
-    // Centre crop 256 to 240 while retaining every row and avoiding scaling.
+    // Centre crop 256 to 240 without scaling.
     pixels = static_cast<const WORD *>(
         __builtin_assume_aligned(pixels + (NES_DISP_WIDTH - LCD_WIDTH) / 2, 4));
     const unsigned row = y % strip_rows;
-    memcpy(video_strips[strip_slot] + row * LCD_ROW_WORDS, pixels, LCD_WIDTH * sizeof *pixels);
+    auto *dest = video_strips[strip_slot] + row * LCD_ROW_WORDS;
+#if XNES_LCD_HIDE_OVERSCAN
+    constexpr unsigned overscan_rows = 8;
+    if (y < overscan_rows || y >= LCD_HEIGHT - overscan_rows)
+        memset(dest, 0, LCD_WIDTH * sizeof *pixels);
+    else
+#endif
+        memcpy(dest, pixels, LCD_WIDTH * sizeof *pixels);
     if (row == strip_rows - 1) {
         // The sender accepts this slot only after it has finished reading
         // the other one. Keep memory accesses on their side of the handoff.

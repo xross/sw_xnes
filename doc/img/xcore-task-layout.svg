@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1100" height="578" viewBox="0 0 1100 578"
      role="img" aria-labelledby="title desc" font-family="Helvetica, Arial, sans-serif">
-  <title id="title">InfoNES task layout on XCORE.AI</title>
+  <title id="title">InfoNES task architecture on XCORE.AI</title>
   <desc id="desc">Tile 0 hosts three tasks: part of the gamepad, the LCD presenter and flash menu, and the frame receiver. Tile 1 hosts five tasks: the emulator, the rest of the gamepad, PWM audio, the SPI master and the scanline sender. Channels carry button requests, cartridge data, and display data. The audio queue and scanline buffers are in tile 1 RAM.</desc>
   <defs>
     <linearGradient id="accent">

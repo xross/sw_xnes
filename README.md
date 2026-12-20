@@ -24,7 +24,7 @@ operating system.
 
 ## Task layout
 
-![Gamepad, emulator, video, flash and audio tasks grouped by tile, with their communication links](doc/img/xcore-task-layout.svg)
+![Gamepad, emulator, video, flash and audio tasks grouped by tile, with their communication links](doc/img/xcore-task-layout.svg?v=cc1e1dd)
 
 The emulator on tile 1 scans the buttons on both tiles. It passes scanline
 strips through shared buffers to the sender, which streams pixels to tile 0.

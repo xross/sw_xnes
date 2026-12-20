@@ -25,18 +25,16 @@ operating system.
 ## What changed in InfoNES?
 
 The emulator core is included as a Git submodule pinned to
-[Ross Owen's InfoNES fork](https://github.com/xross/InfoNES). The port uses
-two commits from that fork:
+[Ross Owen's InfoNES fork](https://github.com/xross/InfoNES).
 
-- [XCORE.AI port and audio fixes](https://github.com/xross/InfoNES/commit/7fdc4aa12a150c51ea4f4203d99427bdc122350b):
-  added scanline output to avoid a full-frame buffer, adapted mapper callbacks
-  for the XCORE toolchain and limited the XCORE build to six mappers. It also
-  fixed audio register-write timing, pulse sweep and envelopes, and corrected
-  CPU operand reads and graphics memory writes.
-- [Rendering and CPU optimisations](https://github.com/xross/InfoNES/commit/a846c361c2b308a60eccbb48f6812c4f6c99d7c5):
-  sped up cartridge reads and sprite rendering by indexing ROM banks directly,
-  checking only sprites near the current scanline and skipping no-op mapper
-  callbacks.
+- The [`upstreamable` branch](https://github.com/xross/InfoNES/tree/upstreamable)
+  contains the portable commits: CPU and graphics memory fixes, improved
+  audio timing, an optional scanline output hook, and faster cartridge reads
+  and sprite rendering. It also fixes the *Marble Madness* practice-race
+  banner by accounting for mid-scanline graphics table changes.
+- The [XMOS XCORE.AI commit](https://github.com/xross/InfoNES/commit/69abcacd30acee4fd5d21dce499b43b9aadeb7f1)
+  adapts mapper callbacks for the XCORE toolchain, limits the build to six
+  mappers, and enables the sprite row cache for this target.
 
 The board-specific display, controls, audio output and flash menus live here
 in `sw_xnes`.

@@ -11,6 +11,8 @@ set(APP_COMPILER_FLAGS -O3 -g -report
 # Only the cartridge storage/loader needs the large data model. The emulator reads
 # the cartridge through bank pointers, so its hot code can use the small model.
 set(APP_COMPILER_FLAGS_rom_loader.cpp -mcmodel=large)
+# Leave tile 1 space for raster timing without changing the CPU or video paths.
+set(APP_COMPILER_FLAGS_InfoNES_pAPU.cpp -Os)
 set(XNES_LCD_SPI_KHZ 50000 CACHE STRING "GamePi13 SPI clock in kHz")
 set_property(CACHE XNES_LCD_SPI_KHZ PROPERTY STRINGS 50000 25000 10000)
 option(XNES_LCD_RGB444 "Use packed 12-bit pixels on the GamePi13" OFF)

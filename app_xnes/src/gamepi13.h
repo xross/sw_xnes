@@ -20,6 +20,11 @@
 #define NES_PAD_LEFT    0x40
 #define NES_PAD_RIGHT   0x80
 
+#define NES_PAD_DIRECTIONS (NES_PAD_UP | NES_PAD_DOWN | NES_PAD_LEFT | NES_PAD_RIGHT)
+#define XNES_PAD_TILT_SHIFT 8
+#define XNES_GAME_DEMO 1u
+#define XNES_GAME_TILT 2u
+
 // The flash build sends one marker before each frame or menu transition.
 #define XNES_VIDEO_FRAME 0u
 #define XNES_VIDEO_MENU  2u

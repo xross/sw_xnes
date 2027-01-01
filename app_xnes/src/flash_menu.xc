@@ -124,10 +124,16 @@ void gamepi_flash_menu(client spi_master_if spi, out port p_dc, lcd_spi_t &lcd,
     printstr("GamePi13: flash games ");
     printuintln(count);
 
+#if XNES_TILT
+    const unsigned play_buttons = NES_PAD_A | NES_PAD_START | NES_PAD_B;
+    const char controls[] = "A OR START - PAD   B - TILT";
+#else
+    const unsigned play_buttons = NES_PAD_A | NES_PAD_START;
+    const char controls[] = "UP DOWN - A OR START TO PLAY";
+#endif
     label(spi, p_dc, lcd, 0, "XNES GAME LIBRARY", LCD_RGB565(16, 82, 140));
     draw_list(spi, p_dc, lcd, count);
-    label(spi, p_dc, lcd, MENU_ROWS + 1, count ? "UP DOWN - A OR START TO PLAY"
-                                              : "NO FLASH LIBRARY", 0);
+    label(spi, p_dc, lcd, MENU_ROWS + 1, count ? controls : "NO FLASH LIBRARY", 0);
 
     const uint64_t idle_limit = (uint64_t)XNES_MENU_IDLE_SECONDS * XS1_TIMER_HZ;
     uint64_t idle = 0;
@@ -146,7 +152,7 @@ void gamepi_flash_menu(client spi_master_if spi, out port p_dc, lcd_spi_t &lcd,
         previous = pad;
 
         const int demo = idle >= idle_limit;
-        if (count && (demo || (pressed & (NES_PAD_A | NES_PAD_START)))) {
+        if (count && (demo || (pressed & play_buttons))) {
             if (demo)
                 selection = choose_demo(count, now);
             label(spi, p_dc, lcd, MENU_ROWS + 1, demo ? "LOADING DEMO" : "LOADING", 0);
@@ -157,7 +163,12 @@ void gamepi_flash_menu(client spi_master_if spi, out port p_dc, lcd_spi_t &lcd,
                     printstr(demo ? "GamePi13: demo " : "GamePi13: playing ");
                     printstrln(games[selection].title);
                     fl_disconnect();
-                    cartridge <: (unsigned)demo;
+                    unsigned mode = demo ? XNES_GAME_DEMO : 0;
+#if XNES_TILT
+                    if (!demo && (pressed & play_buttons) == NES_PAD_B)
+                        mode = XNES_GAME_TILT;
+#endif
+                    cartridge <: mode;
                     return;
                 }
                 label(spi, p_dc, lcd, MENU_ROWS + 1, "INVALID CARTRIDGE", 0);

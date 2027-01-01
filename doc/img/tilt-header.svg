@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 350" width="940" height="350">
+  <title>GY-521 connections on the back of the XK-EVK-XU316-AIV</title>
+  <desc>USB sockets face right and the J3 solder joints are at the top. Fit the header in the top two rows of J5 on the left. The first row has SDA on the left and VCC on the square pad. The next row has SCL on the left and ground on the right.</desc>
+  <defs>
+    <g id="row" fill="none" stroke="#222222" stroke-width="2">
+      <circle r="7"/><circle cx="42" r="7"/>
+    </g>
+    <pattern id="pads" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="4" fill="#fff" stroke="#222222" stroke-width="1.5"/>
+    </pattern>
+    <g id="short" fill="none" stroke="#222222" stroke-width="1.5">
+      <rect width="32" height="96" fill="url(#pads)"/>
+      <rect x="19" y="3" width="10" height="10" fill="#fff"/>
+    </g>
+  </defs>
+  <rect width="940" height="350" fill="white"/>
+  <g fill="#222222" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">
+    <g font-size="22" font-weight="bold">
+      <text x="229" y="35">XK-EVK-XU316-AIV · rear view</text>
+      <text x="699" y="35">J5 · fit a 2 × 2 header</text>
+    </g>
+    <g stroke="#222222" stroke-width="2">
+      <rect x="24" y="69" width="410" height="219" rx="20" fill="#f5f7f8"/>
+      <g fill="white">
+        <circle cx="45" cy="90" r="10"/><circle cx="413" cy="90" r="10"/>
+        <circle cx="45" cy="267" r="10"/><circle cx="413" cy="267" r="10"/>
+        <rect x="395" y="119" width="50" height="36" rx="3"/>
+        <rect x="395" y="202" width="50" height="36" rx="3"/>
+      </g>
+      <rect x="64" y="80" width="320" height="32" fill="url(#pads)"/>
+      <rect x="64" y="240" width="320" height="32" fill="url(#pads)"/>
+      <use href="#short" x="80" y="128"/><use href="#short" x="320" y="128"/>
+      <rect x="76" y="124" width="40" height="40" rx="5" fill="none" stroke="#00c850" stroke-width="5"/>
+    </g>
+    <g font-size="17" font-weight="bold">
+      <text x="221" y="141">J3 · GamePi13</text>
+      <text x="139" y="151">J5</text>
+      <text x="221" y="228">J4</text>
+      <text x="420" y="143">USB</text><text x="420" y="226">USB</text>
+    </g>
+    <g stroke="#222222" stroke-width="2" fill="none">
+      <rect x="655" y="58" width="88" height="244" rx="8"/>
+      <rect x="648" y="51" width="102" height="94" rx="10" stroke="#00c850" stroke-width="4"/>
+      <g fill="#2b9cff">
+        <circle cx="678" cy="78" r="15"/><circle cx="678" cy="120" r="15"/>
+      </g>
+      <g fill="#00c850">
+        <rect x="705" y="63" width="30" height="30"/><circle cx="720" cy="120" r="15"/>
+      </g>
+      <path d="M663 78H630 M663 120H630 M735 78H768 M735 120H768"/>
+      <use href="#row" x="678" y="162"/><use href="#row" x="678" y="202"/>
+      <use href="#row" x="678" y="242"/><use href="#row" x="678" y="282"/>
+    </g>
+    <g font-size="18" font-weight="bold">
+      <text x="678" y="84">2</text><text x="720" y="84">1</text>
+      <text x="678" y="126">4</text><text x="720" y="126">3</text>
+      <g text-anchor="end">
+        <text x="620" y="84">SDA · X0D00</text><text x="620" y="126">SCL · X0D11</text>
+      </g>
+      <g text-anchor="start">
+        <text x="778" y="84">VCC · 3.3 V</text><text x="778" y="126">GND</text>
+      </g>
+    </g>
+    <g font-size="17">
+      <text x="229" y="329">Long pins face you.</text>
+      <text x="699" y="329">Pin 1 is the square pad.</text>
+    </g>
+  </g>
+</svg>

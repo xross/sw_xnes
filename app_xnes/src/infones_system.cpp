@@ -31,6 +31,9 @@ static unsigned max_render_ticks;
 static unsigned max_skipped_ticks;
 static uint32_t previous_vblank;
 static bool rendered_frame;
+#if XNES_TILT && XNES_FLASH_LIBRARY
+static bool tilt_enabled;
+#endif
 #if XNES_FLASH_LIBRARY
 static unsigned menu_hold_frames;
 static uint64_t demo_ticks_left;
@@ -185,17 +188,33 @@ void InfoNES_SoundOutput(int count, BYTE *pulse1, BYTE *pulse2, BYTE *triangle,
     gamepi_queue_audio(count, pulse1, pulse2, triangle, noise, dpcm);
 }
 
-static unsigned read_pad()
+static unsigned read_pad(unsigned tilt = 0)
 {
-    chan_out_word(pad_channels[0], 0);
+    chan_out_word(pad_channels[0], tilt);
     const unsigned low = chan_in_word(pad_channels[0]);
     chan_out_word(pad_channels[1], 0);
-    return low | chan_in_word(pad_channels[1]);
+    const unsigned high = chan_in_word(pad_channels[1]);
+#if XNES_TILT
+    const unsigned buttons = (low & 0xffu) | high;
+    if (!(buttons & NES_PAD_DIRECTIONS))
+    {
+        return buttons | (low >> XNES_PAD_TILT_SHIFT);
+    }
+    return buttons;
+#else
+    return low | high;
+#endif
 }
 
 void InfoNES_PadState(DWORD *pad1, DWORD *pad2, DWORD *system)
 {
+#if XNES_TILT && XNES_FLASH_LIBRARY
+    *pad1 = read_pad(tilt_enabled);
+#elif XNES_TILT
+    *pad1 = read_pad(1);
+#else
     *pad1 = read_pad();
+#endif
     *pad2 = *system = 0;
 #if XNES_FLASH_LIBRARY
     if (demo_ticks_left) {
@@ -266,8 +285,12 @@ static void select_cartridge(chanend_t cartridge)
             chan_out_word(cartridge, loaded);
             if (loaded) {
                 // Wait for tile 0 to finish the menu and disconnect flash.
-                const bool demo = chan_in_word(cartridge);
-                demo_ticks_left = demo ? uint64_t(XNES_DEMO_IDLE_SECONDS) * PLATFORM_REFERENCE_HZ : 0;
+                const unsigned mode = chan_in_word(cartridge);
+                demo_ticks_left = (mode & XNES_GAME_DEMO)
+                    ? uint64_t(XNES_DEMO_IDLE_SECONDS) * PLATFORM_REFERENCE_HZ : 0;
+#if XNES_TILT
+                tilt_enabled = (mode & XNES_GAME_TILT) != 0;
+#endif
                 return;
             }
         }

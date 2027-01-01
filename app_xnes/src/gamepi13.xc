@@ -21,18 +21,80 @@ on tile[1]: in port p_select = PORT_PAD_SELECT;
 
 static unsigned frames[2][LCD_FRAME_BYTES / 4];
 
-void gamepi_pad0(chanend c)
+void gamepi_pad0(chanend c
+#if XNES_TILT
+                 , chanend tilt
+#endif
+                 )
 {
     set_port_pull_up(p_down);
     set_port_pull_up(p_right_start);
+#if XNES_TILT
+    const int dead_zone = 2300; // About 0.14 g at 16384 counts/g.
+    timer sample_timer;
+    unsigned sample_deadline = 0;
+    int sample_valid = 0, calibrated = 0;
+    int x = 0, y = 0, neutral_x = 0, neutral_y = 0;
+#endif
     while (1) {
-        unsigned request, down, right_start;
-        c :> request;
-        p_down :> down;
-        p_right_start :> right_start;
-        c <: (((down & 4) ? 0 : NES_PAD_DOWN) |
-              ((right_start & 8) ? 0 : NES_PAD_RIGHT) |
-              ((right_start & 4) ? 0 : NES_PAD_START));
+        unsigned request;
+        select
+        {
+        case c :> request:
+            unsigned down, right_start;
+            p_down :> down;
+            p_right_start :> right_start;
+            unsigned buttons = ((down & 4) ? 0 : NES_PAD_DOWN) |
+                               ((right_start & 8) ? 0 : NES_PAD_RIGHT) |
+                               ((right_start & 4) ? 0 : NES_PAD_START);
+#if XNES_TILT
+            if (request && sample_valid)
+            {
+                if (!calibrated)
+                {
+                    neutral_x = x;
+                    neutral_y = y;
+                    calibrated = 1;
+                }
+                // With +X right and +Y up, a positive reading means that edge is high.
+                const unsigned directions =
+                    (x - neutral_x > dead_zone ? NES_PAD_LEFT : 0) |
+                    (neutral_x - x > dead_zone ? NES_PAD_RIGHT : 0) |
+                    (y - neutral_y > dead_zone ? NES_PAD_DOWN : 0) |
+                    (neutral_y - y > dead_zone ? NES_PAD_UP : 0);
+                buttons |= directions << XNES_PAD_TILT_SHIFT;
+            }
+            else
+            {
+                calibrated = 0;
+            }
+#endif
+            c <: buttons;
+            break;
+#if XNES_TILT
+        case tilt :> unsigned sample:
+            int sample_x = (int16_t)(sample >> 16);
+            int sample_y = (int16_t)sample;
+#if XNES_TILT_SWAP_XY
+            const int sensor_x = sample_x;
+            sample_x = sample_y;
+            sample_y = sensor_x;
+#endif
+#if XNES_TILT_ROTATE_180
+            sample_x = -sample_x;
+            sample_y = -sample_y;
+#endif
+            x = sample_valid ? (3 * x + sample_x) / 4 : sample_x;
+            y = sample_valid ? (3 * y + sample_y) / 4 : sample_y;
+            sample_valid = 1;
+            sample_timer :> sample_deadline;
+            sample_deadline += XS1_TIMER_HZ / 20;
+            break;
+        case sample_valid => sample_timer when timerafter(sample_deadline) :> void:
+            sample_valid = calibrated = 0;
+            break;
+#endif
+        }
     }
 }
 

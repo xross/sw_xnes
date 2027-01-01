@@ -18,6 +18,10 @@
             <Port Location="XS1_PORT_1B" Name="PORT_SQI_CS"/>
             <Port Location="XS1_PORT_1C" Name="PORT_SQI_SCLK"/>
             <Port Location="XS1_PORT_4B" Name="PORT_SQI_SIO"/>
+            <Port Location="XS1_PORT_1A" Name="PORT_TILT_J5_SDA"/>
+            <Port Location="XS1_PORT_1D" Name="PORT_TILT_J5_SCL"/>
+            <Port Location="XS1_PORT_1L" Name="PORT_TILT_J4_SDA"/>
+            <Port Location="XS1_PORT_1N" Name="PORT_TILT_J4_SCL"/>
             <Port Location="XS1_PORT_1K" Name="PORT_LCD_DC"/>
             <Port Location="XS1_PORT_4D" Name="PORT_LCD_RESET"/>
             <Port Location="XS1_PORT_4E" Name="PORT_PAD_DOWN"/>

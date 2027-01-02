@@ -14,6 +14,11 @@ the ST7789 driver from [xross/lib_lcd](https://github.com/xross/lib_lcd).
 
 ![Super Mario Bros. 3 running on a GamePi13 fitted to the XK-EVK-XU316-AIV](doc/img/gamepi13-running.jpg)
 
+[![Watch the InfoNES demo on YouTube](https://i.ytimg.com/vi/Xl9q48fdZqk/mqdefault.jpg)](https://youtu.be/Xl9q48fdZqk)
+
+[▶ Watch the 49-second demo on YouTube](https://youtu.be/Xl9q48fdZqk) to see
+*Super Mario Bros. 3* and tilt controls in *Marble Madness*.
+
 ## What is XMOS XCORE?
 
 XCORE is a family of embedded processors designed for predictable real-time
